@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uma galáxia para Kauany</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #05030f; --fg: #ffe3f0; --pink: #ff6fa5; color-scheme: dark;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .ov { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 20px; box-sizing: border-box; opacity: 0; pointer-events: none; transition: opacity .6s; text-align: center; z-index: 5; }
+  .ov.show { opacity: 1; pointer-events: auto; }
+  #intro { background: rgba(5, 3, 15, .3); }
+  #cardov { background: rgba(5, 3, 15, .35); }
+  .card { max-width: 340px; padding: 26px 22px; border-radius: 22px;
+    background: rgba(30, 12, 50, .84); border: 1px solid rgba(255, 150, 200, .45);
+    box-shadow: 0 0 40px rgba(255, 90, 160, .35); backdrop-filter: blur(6px); }
+  .big { font-size: 72px; line-height: 1; display: inline-block; animation: bob 2.4s ease-in-out infinite; }
+  .row { display: flex; gap: 10px; justify-content: center; font-size: 30px; margin-top: 12px; }
+  .row span { display: inline-block; animation: bob 2s ease-in-out infinite; }
+  .row span:nth-child(2) { animation-delay: .2s; } .row span:nth-child(3) { animation-delay: .4s; }
+  .row span:nth-child(4) { animation-delay: .6s; } .row span:nth-child(5) { animation-delay: .8s; }
+  @keyframes bob { 50% { transform: translateY(-8px) scale(1.08); } }
+  h1, h2 { margin: 14px 0 8px; color: var(--pink); }
+  h1 { font-size: 26px; } h2 { font-size: 22px; }
+  p { margin: 0 0 18px; font-size: 17px; line-height: 1.45; }
+  button { font: inherit; font-weight: 600; color: #fff; border: 0; border-radius: 999px; padding: 11px 24px;
+    background: linear-gradient(135deg, #ff6fa5, #a86bff); cursor: pointer; }
+  #count, #hint { position: fixed; left: 0; right: 0; text-align: center; font-size: 14px; opacity: 0; transition: opacity .6s; pointer-events: none; }
+  #count { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+  #hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); color: #ffc2dd; }
+  .on { opacity: .9 !important; }
+  .zb { position: fixed; right: 14px; width: 42px; height: 42px; padding: 0; font-size: 22px; opacity: 0; pointer-events: none;
+    transition: opacity .6s; background: rgba(255, 111, 165, .35); border: 1px solid rgba(255, 150, 200, .5); }
+  .zb.on { pointer-events: auto; }
+  #zin { bottom: calc(env(safe-area-inset-bottom, 0px) + 68px); }
+  #zout { bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); }
+  .fl { position: fixed; bottom: -40px; font-size: 28px; z-index: 20; pointer-events: none; animation: rise 3.6s ease-in forwards; }
+  @keyframes rise { to { transform: translateY(-115vh) rotate(25deg); opacity: .2; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="count">✨ 0/10 descobertos</div>
+<div id="hint">Arraste para explorar e toque nos objetos brilhantes</div>
+<button class="zb" id="zin">+</button><button class="zb" id="zout">−</button>
+
+<div class="ov show" id="intro">
+  <div class="card">
+    <div class="big">🌌</div>
+    <h1>Kauany</h1>
+    <p>Fiz uma galáxia inteira só para você. Cada coisa que brilha guarda um recado.</p>
+    <button id="go">Entrar na galáxia ✨</button>
+  </div>
+</div>
+
+<div class="ov" id="cardov">
+  <div class="card">
+    <div class="big" id="cE"></div>
+    <div class="row" id="cRow"></div>
+    <h2 id="cT"></h2>
+    <p id="cP"></p>
+    <button id="back">Voltar à galáxia</button>
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = Math.random;
+let W, H, S;
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  S = Math.min(W, H) * 0.5;
+}
+addEventListener('resize', resize); resize();
+
+const OBJ = [
+  { e: '💖', t: 'Meu coração', p: 'Desde que você chegou, meu coração aprendeu a girar em torno de você.', r: .25, a: 0.3, l: ['🥰', '💞', '🧸', '🍓', '🎀'] },
+  { e: '🪐', t: 'Planeta dos abraços', p: 'Existe um planeta inteiro feito só de abraços seus. Eu moraria lá.', r: .55, a: 1.9, l: ['🤗', '🫶', '🐻', '☁️', '🧁'] },
+  { e: '☄️', t: 'Cometa', p: 'Cometas passam uma vez na vida. Você passou e eu decidi ficar.', r: .9, a: 3.0, l: ['🌠', '🐣', '🍭', '🎈', '🪁'] },
+  { e: '🌹', t: 'Rosa', p: 'Nem a galáxia inteira tem algo tão lindo quanto o seu sorriso.', r: .4, a: 4.2, l: ['🌷', '🌸', '🐝', '🍯', '💐'] },
+  { e: '🌙', t: 'Lua', p: 'Mesmo nas noites mais escuras, pensar em você ilumina tudo.', r: 1.15, a: 5.0, l: ['😴', '🐰', '🥛', '🛌', '🕯️'] },
+  { e: '⭐', t: 'Estrela', p: 'De todas as estrelas do céu, a minha favorita tem o seu nome.', r: 1.5, a: 0.8, l: ['🌟', '💫', '🧚', '🪄', '🎇'] },
+  { e: '💍', t: 'Promessa', p: 'Quero te escolher hoje, amanhã e em todas as galáxias possíveis.', r: .7, a: 5.8, l: ['💎', '🥂', '🕊️', '💌', '🏡'] },
+  { e: '🚀', t: 'Nossa nave', p: 'Para onde você for, eu vou junto. Só preciso do seu sim.', r: 1.3, a: 2.1, l: ['👽', '🛸', '🐶', '🍿', '🗺️'] },
+  { e: '🦋', t: 'Borboletas', p: 'Você me dá aquele frio na barriga que nenhuma gravidade explica.', r: .95, a: 4.0, l: ['🐞', '🌻', '🍃', '🐥', '🌈'] },
+  { e: '🌌', t: 'Nosso universo', p: 'Eu te amo, Kauany. Cada canto dessa galáxia leva até você.', r: 1.7, a: 3.6, l: ['😍', '🎶', '🍫', '🐱', '🎁'] }
+];
+const FINAL = { e: '💘', t: 'Te amo, Kauany', p: 'Você encontrou todos os cantos da galáxia. Todos levam ao mesmo lugar: eu te amo.', l: ['🥳', '🎉', '💝', '🍀', '🌺'] };
+const seen = new Set();
+
+const COLORS = ['#ffd6e8', '#bcd4ff', '#ffffff', '#ffb3d1'];
+const arm = (i, r, spread) => (i % 3) * 2.0944 + r * 5 + (rnd() - .5) * spread;
+const stars = [], far = [], hearts = [], neb = [], planets = [], ast = [], tun = [];
+for (let i = 0; i < 4500; i++) {
+  const r = Math.pow(rnd(), .8) * 2.1;
+  stars.push({ r, a: arm(i, r / 2.1 * 1.0, 1.2 - r * .25), s: rnd() * 1.5 + .4, t: rnd() * 6.28, c: COLORS[i % 4] });
+}
+for (let i = 0; i < 250; i++) far.push({ x: rnd(), y: rnd(), s: rnd() * 1.2 + .3, t: rnd() * 6.28 });
+for (let i = 0; i < 70; i++) { const r = .15 + rnd() * 1.9; hearts.push({ r, a: arm(i, r / 2.1, .6), s: 8 + rnd() * 9 }); }
+for (let i = 0; i < 80; i++) { const r = Math.pow(rnd(), .8) * 1.9; neb.push({ r, a: arm(i, r / 2.1, .5), rad: .2 + rnd() * .4, sp: i % 3, al: .25 + rnd() * .4 }); }
+const PC = [['#ffd0a8', '#d9783c'], ['#b8e0ff', '#3c7bd9'], ['#e8c8ff', '#8a4fd9'], ['#c8ffd8', '#3cb87a'], ['#fff0a8', '#d9a83c'], ['#ffc0d8', '#d94f8a']];
+for (let i = 0; i < 18; i++) planets.push({ r: .3 + rnd() * 1.65, a: rnd() * 6.28, rad: 6 + rnd() * 14, c: PC[i % 6], ring: rnd() < .4, tilt: rnd() - .5 });
+for (let i = 0; i < 160; i++) ast.push({ r: 1.02 + rnd() * .14, a: rnd() * 6.28, s: .6 + rnd() * 1.4 });
+for (let i = 0; i < 600; i++) tun.push({ a: rnd() * 6.28, z: rnd(), c: COLORS[i % 4] });
+
+function mkSprite(rgb) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(' + rgb + ',.55)'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); return c;
+}
+const SPR = [mkSprite('255,110,170'), mkSprite('130,100,255'), mkSprite('90,170,255')];
+
+let rot = 0, time = 0, t0 = 0, flash = 0, state = 'intro', cur = null, saved = null;
+let cardOpen = false, allDone = false, finalShown = false, drag = null;
+const T = 3.4;
+const cam = { x: 0, y: 0, z: .1 }, tgt = { x: 0, y: 0, z: .6 };
+const wp = (r, a) => ({ x: r * Math.cos(a + rot), y: r * Math.sin(a + rot) * .6 });
+const sp = (p) => ({ x: W / 2 + (p.x - cam.x) * S * cam.z, y: H / 2 + (p.y - cam.y) * S * cam.z });
+
+function drawFar() {
+  ctx.fillStyle = '#fff';
+  for (const f of far) {
+    ctx.globalAlpha = .35 + .4 * Math.sin(time * 2 + f.t);
+    ctx.fillRect(f.x * W, f.y * H, f.s, f.s);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawTunnel(t) {
+  const p = Math.min(t / T, 1), speed = .004 + .05 * p * p;
+  const cx = W / 2, cy = H / 2, k = Math.max(W, H) * .012;
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 1.6;
+  for (const s of tun) {
+    s.z -= speed;
+    if (s.z < .02) { s.z = 1; s.a = rnd() * 6.28; continue; }
+    const z0 = Math.min(1, s.z + speed * (2 + p * 12)), r0 = k / z0, r1 = k / s.z;
+    const c = Math.cos(s.a), n = Math.sin(s.a);
+    ctx.globalAlpha = Math.min(1, (1.05 - s.z) * 1.3);
+    ctx.strokeStyle = s.c; ctx.beginPath();
+    ctx.moveTo(cx + c * r0, cy + n * r0); ctx.lineTo(cx + c * r1, cy + n * r1); ctx.stroke();
+  }
+  const R = Math.max(W, H) * (.15 + .6 * p * p * p);
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+  g.addColorStop(0, 'rgba(255,255,255,' + (.2 + .7 * p * p) + ')'); g.addColorStop(1, 'rgba(255,110,170,0)');
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+function drawGalaxy() {
+  rot += cur ? .0006 : .0013;
+  cam.z += (tgt.z - cam.z) * .045;
+  if (cur) { const o = wp(cur.r, cur.a); tgt.x = o.x; tgt.y = o.y; }
+  cam.x += (tgt.x - cam.x) * .08; cam.y += (tgt.y - cam.y) * .08;
+  const k = Math.sqrt(cam.z / .6), pz = S * cam.z;
+  drawFar();
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (const n of neb) {
+    const p = sp(wp(n.r, n.a)), s = n.rad * pz * 2;
+    ctx.globalAlpha = n.al; ctx.drawImage(SPR[n.sp], p.x - s / 2, p.y - s * .35, s, s * .7);
+  }
+  const c0 = sp({ x: 0, y: 0 }), gr = pz * .9;
+  const g = ctx.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, gr);
+  g.addColorStop(0, 'rgba(255,225,240,.85)'); g.addColorStop(.25, 'rgba(255,120,175,.35)');
+  g.addColorStop(.6, 'rgba(130,90,255,.14)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(c0.x - gr, c0.y - gr, gr * 2, gr * 2);
+
+  for (const s of stars) {
+    const p = sp(wp(s.r, s.a));
+    if (p.x < -5 || p.y < -5 || p.x > W + 5 || p.y > H + 5) continue;
+    ctx.globalAlpha = .4 + .5 * Math.sin(time * 2.5 + s.t);
+    ctx.fillStyle = s.c; const z = s.s * k; ctx.fillRect(p.x, p.y, z, z);
+  }
+  ctx.fillStyle = '#b9b2c9';
+  for (const s of ast) { const p = sp(wp(s.r, s.a)); ctx.globalAlpha = .7; ctx.fillRect(p.x, p.y, s.s * k, s.s * k); }
+  ctx.globalAlpha = 1;
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,120,175,.7)';
+  for (const h of hearts) { const p = sp(wp(h.r, h.a)); ctx.font = (h.s * k) + 'px sans-serif'; ctx.fillText('♥', p.x, p.y); }
+
+  for (const pl of planets) {
+    const p = sp(wp(pl.r, pl.a)), rad = pl.rad * k;
+    if (pl.ring) {
+      ctx.strokeStyle = 'rgba(255,230,200,.55)'; ctx.lineWidth = Math.max(1, rad * .15);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, rad * 1.8, rad * .55, pl.tilt, 0, 6.29); ctx.stroke();
+    }
+    const gg = ctx.createRadialGradient(p.x - rad * .35, p.y - rad * .35, rad * .1, p.x, p.y, rad);
+    gg.addColorStop(0, pl.c[0]); gg.addColorStop(1, pl.c[1]);
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 6.29); ctx.fill();
+  }
+
+  OBJ.forEach((o, i) => {
+    const p = sp(wp(o.r, o.a)); o.sx = p.x; o.sy = p.y;
+    const size = (30 + 4 * Math.sin(time * 3 + i)) * clamp(k, .9, 1.9);
+    const done = seen.has(i);
+    const gl = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, size * 1.3);
+    gl.addColorStop(0, done ? 'rgba(255,215,120,.5)' : 'rgba(255,120,190,.55)'); gl.addColorStop(1, 'rgba(255,120,190,0)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(p.x, p.y, size * 1.3, 0, 6.29); ctx.fill();
+    if (!done && !cur) {
+      const ph = (time * .8 + i * .3) % 1;
+      ctx.strokeStyle = 'rgba(255,170,215,' + (1 - ph) * .7 + ')'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, size * (.7 + ph * .9), 0, 6.29); ctx.stroke();
+    }
+    ctx.font = size + 'px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(o.e, p.x, p.y);
+  });
+
+  if (cur && !cardOpen && cam.z > tgt.z * .8) openCard();
+}
+
+function frame() {
+  time += .016;
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.fillStyle = '#05030f'; ctx.fillRect(0, 0, W, H);
+  if (state === 'intro' || state === 'tunnel') {
+    const t = state === 'tunnel' ? time - t0 : 0;
+    drawFar(); drawTunnel(t);
+    if (state === 'tunnel' && t >= T) {
+      state = 'explore'; flash = 1;
+      cam.x = cam.y = 0; cam.z = .08; tgt.x = tgt.y = 0; tgt.z = .6;
+      ['count', 'hint', 'zin', 'zout'].forEach(i => $(i).classList.add('on'));
+      setTimeout(() => $('hint').classList.remove('on'), 7000);
+    }
+  } else drawGalaxy();
+  if (flash > 0) {
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = flash; ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; flash -= .02;
+  }
+  requestAnimationFrame(frame);
+}
+
+function burst(list) {
+  for (let i = 0; i < 14; i++) {
+    const s = document.createElement('span');
+    s.className = 'fl'; s.textContent = list[i % list.length];
+    s.style.left = rnd() * 92 + 'vw'; s.style.animationDelay = rnd() * 1.2 + 's';
+    s.style.fontSize = 22 + rnd() * 20 + 'px';
+    document.body.appendChild(s); setTimeout(() => s.remove(), 5500);
+  }
+}
+function showCard(e, t, p, list) {
+  $('cE').textContent = e; $('cT').textContent = t; $('cP').textContent = p;
+  const row = $('cRow'); row.textContent = '';
+  list.forEach(x => { const s = document.createElement('span'); s.textContent = x; row.appendChild(s); });
+  $('cardov').classList.add('show'); cardOpen = true; burst(list);
+}
+function openCard() {
+  seen.add(OBJ.indexOf(cur));
+  $('count').textContent = '✨ ' + seen.size + '/10 descobertos';
+  showCard(cur.e, cur.t, cur.p, cur.l);
+  if (seen.size === OBJ.length) allDone = true;
+}
+
+$('go').onclick = () => { $('intro').classList.remove('show'); state = 'tunnel'; t0 = time; };
+$('back').onclick = () => {
+  $('cardov').classList.remove('show'); cardOpen = false; cur = null;
+  if (saved) { tgt.x = saved.x; tgt.y = saved.y; tgt.z = saved.z; }
+  state = 'explore';
+  if (allDone && !finalShown) {
+    finalShown = true;
+    setTimeout(() => showCard(FINAL.e, FINAL.t, FINAL.p, FINAL.l), 900);
+  }
+};
+$('zin').onclick = () => { if (state === 'explore') tgt.z = clamp(tgt.z * 1.25, .3, 1.3); };
+$('zout').onclick = () => { if (state === 'explore') tgt.z = clamp(tgt.z * .8, .3, 1.3); };
+cv.addEventListener('wheel', (e) => { if (state === 'explore') tgt.z = clamp(tgt.z * (e.deltaY < 0 ? 1.12 : .89), .3, 1.3); }, { passive: true });
+
+function pick(x, y) {
+  let best = null, bd = 1e9;
+  for (const o of OBJ) { const d = Math.hypot(x - o.sx, y - o.sy); if (d < 38 && d < bd) { best = o; bd = d; } }
+  if (best) { saved = { x: tgt.x, y: tgt.y, z: tgt.z }; cur = best; state = 'zoom'; tgt.z = 3.2; }
+}
+cv.addEventListener('pointerdown', (e) => {
+  if (state !== 'explore') return;
+  drag = { x: e.clientX, y: e.clientY, tx: tgt.x, ty: tgt.y, moved: false };
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', (e) => {
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 6) drag.moved = true;
+    if (drag.moved) {
+      tgt.x = clamp(drag.tx - dx / (S * cam.z), -2, 2);
+      tgt.y = clamp(drag.ty - dy / (S * cam.z), -1.4, 1.4);
+    }
+  } else cv.style.cursor = OBJ.some(o => Math.hypot(e.clientX - o.sx, e.clientY - o.sy) < 38) ? 'pointer' : 'default';
+});
+cv.addEventListener('pointerup', (e) => { if (drag && !drag.moved) pick(e.clientX, e.clientY); drag = null; });
+cv.addEventListener('pointercancel', () => { drag = null; });
+
+frame();
+</script>
+</body>
+</html>
